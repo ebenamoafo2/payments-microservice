@@ -17,3 +17,6 @@ migrate-version:
 migrate-new:
 	@test -n "$(name)" || (echo "usage: make migrate-new name=add_something" && exit 1)
 	migrate create -ext sql -dir db/$(SERVICE)/migrations -seq $(name)
+
+fmt:
+	@go fmt ./...
