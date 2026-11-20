@@ -32,15 +32,15 @@ func newAccount(t *testing.T, s *wallet.Store, name string, side wallet.Directio
 	t.Helper()
 
 	acc, err := s.CreateAccount(t.Context(), wallet.NewAccount{
-		Name: name,
-		Currency: "USD",
+		Name:          name,
+		Currency:      "USD",
 		NormalBalance: side,
 	})
 	if err != nil {
 		t.Fatalf("create account %s: %v", name, err)
 	}
 	return acc.ID
-}	
+}
 
 // balance returns an account's current balance in cents.
 func balance(t *testing.T, s *wallet.Store, id uuid.UUID) int64 {
