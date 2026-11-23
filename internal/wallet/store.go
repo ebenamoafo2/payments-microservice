@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/ebenamoafo2/payments-microservice/internal/platform/apperr"
 	"github.com/ebenamoafo2/payments-microservice/internal/wallet/walletdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -26,8 +27,10 @@ const (
 	Credit = walletdb.EntryDirectionCredit
 )
 
-// ErrAccountNotFound is returned when an account does not exist
-var ErrAccountNotFound = errors.New("wallet: account not found")
+// ErrAccountNotFound is returned when an account does not exist. It wraps
+//
+//	apperr.ErrNotFound, so the HTTP layer answers with a 404.
+var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
 
 // Store is the wallet's data access layer, often called a repository. It wraps
 // the sqlc queries, and owns database transactions.
