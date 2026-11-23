@@ -10,6 +10,9 @@ import (
 )
 
 // RequestIDHeader carries a request's ID between services, and back to clients.
+// Tracing a single request across distributed services, proxies,
+// and log systems is the role of the X-Request-ID unofficial header,
+// which carries a unique identifier through the entire request chain.
 const RequestIDHeader = "X-Request-ID"
 
 type requestIDKey struct{}
