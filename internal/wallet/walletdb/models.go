@@ -7,9 +7,9 @@ package walletdb
 import (
 	"database/sql/driver"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AccountKind string
@@ -115,13 +115,13 @@ func (e EntryDirection) Valid() bool {
 }
 
 type Account struct {
-	ID            uuid.UUID          `json:"id"`
-	OwnerID       *uuid.UUID         `json:"owner_id"`
-	Name          string             `json:"name"`
-	Currency      string             `json:"currency"`
-	NormalBalance EntryDirection     `json:"normal_balance"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	Kind          AccountKind        `json:"kind"`
+	ID            uuid.UUID      `json:"id"`
+	OwnerID       *uuid.UUID     `json:"owner_id"`
+	Name          string         `json:"name"`
+	Currency      string         `json:"currency"`
+	NormalBalance EntryDirection `json:"normal_balance"`
+	CreatedAt     time.Time      `json:"created_at"`
+	Kind          AccountKind    `json:"kind"`
 }
 
 type AccountBalance struct {
@@ -132,17 +132,17 @@ type AccountBalance struct {
 }
 
 type Entry struct {
-	ID            int64              `json:"id"`
-	TransactionID uuid.UUID          `json:"transaction_id"`
-	AccountID     uuid.UUID          `json:"account_id"`
-	Direction     EntryDirection     `json:"direction"`
-	Amount        int64              `json:"amount"`
-	Currency      string             `json:"currency"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ID            int64          `json:"id"`
+	TransactionID uuid.UUID      `json:"transaction_id"`
+	AccountID     uuid.UUID      `json:"account_id"`
+	Direction     EntryDirection `json:"direction"`
+	Amount        int64          `json:"amount"`
+	Currency      string         `json:"currency"`
+	CreatedAt     time.Time      `json:"created_at"`
 }
 
 type Transaction struct {
-	ID          uuid.UUID          `json:"id"`
-	Description string             `json:"description"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ID          uuid.UUID `json:"id"`
+	Description string    `json:"description"`
+	CreatedAt   time.Time `json:"created_at"`
 }
