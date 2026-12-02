@@ -29,9 +29,12 @@ generate:
 WALLET_TEST_DATABASE_URL ?= postgres://payments:payments@localhost:5432/wallet?sslmode=disable
 export WALLET_TEST_DATABASE_URL
 
-test:
-	@go test -count=1 $(TESTFLAGS) ./...
+# Run part of the suite with PKGS=./internal/wallet TESTFLAGS='-run Transfer'.
+PKGS ?= ./...
 
+test:
+	@go test -count=1 $(TESTFLAGS) $(PKGS)
+	
 # Run the wallet service against the local database, stamped with a git version.
 VERSION ?= $(shell git describe --always --dirty)
 export WALLET_DATABASE_URL = $(DB_URL)
