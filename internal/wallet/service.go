@@ -207,7 +207,7 @@ func (s *Service) walletFeild(ctx context.Context, v *apperr.ValidationError, fe
 	wid, err := uuid.Parse(id)
 	if err != nil {
 		v.Add(feild, "must be a wallet ID")
-		return  Account{}, nil
+		return Account{}, nil
 	}
 	w, err := s.Wallet(ctx, wid)
 	if errors.Is(err, ErrWalletNotFound) {

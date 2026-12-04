@@ -32,7 +32,7 @@ type Transaction struct {
 // inTx runs fn inside a database transaction, handing it queries bound to that
 // transaction. It commits when fn returns nil, and rolls back otherwise.
 func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable} )
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
