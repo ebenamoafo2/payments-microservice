@@ -152,10 +152,10 @@ func checkAmount(v *apperr.ValidationError, amount int64) {
 
 // A Transfer is money that moved from one wallet to another.
 type Transfer struct {
-	Transaction uuid.UUID
-	From, To    uuid.UUID
-	Amount      Money
-	CreatedAt   time.Time
+	TransactionID uuid.UUID
+	From, To      uuid.UUID
+	Amount        Money
+	CreatedAt     time.Time
 }
 
 // Transfer moves money between two wallets in the same currency, as one
@@ -167,7 +167,7 @@ func (s *Service) Transfer(ctx context.Context, fromID, toID string, amount Mone
 	if err != nil {
 		return Transfer{}, err
 	}
-	to, err := s.walletFeild(ctx, &v, "from", fromID)
+	to, err := s.walletFeild(ctx, &v, "to", toID)
 	if err != nil {
 		return Transfer{}, err
 	}
@@ -191,11 +191,11 @@ func (s *Service) Transfer(ctx context.Context, fromID, toID string, amount Mone
 		return Transfer{}, err
 	}
 	return Transfer{
-		Transaction: tx.ID,
-		From:        from.ID,
-		To:          to.ID,
-		Amount:      amount,
-		CreatedAt:   tx.CreatedAt,
+		TransactionID: tx.ID,
+		From:          from.ID,
+		To:            to.ID,
+		Amount:        amount,
+		CreatedAt:     tx.CreatedAt,
 	}, nil
 
 }

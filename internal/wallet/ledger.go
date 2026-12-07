@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/ebenamoafo2/payments-microservice/internal/platform/postgres"
 	"github.com/ebenamoafo2/payments-microservice/internal/wallet/walletdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,13 +31,23 @@ type Transaction struct {
 }
 
 // inTx runs fn inside a database transaction, handing it queries bound to that
-// transaction. It commits when fn returns nil, and rolls back otherwise.
+// transaction. It commits when fn returns nil, and rolls back otherwise. If the
+// transaction collides with another one, all of it runs again, fn included.
 func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
+	return postgres.Retry(ctx, func() error {
+		return s.tryTx(ctx, fn)
+	})
+}
+
+// tryTx makes one attempt at running fn inside a database transaction.
+func (s *Store) tryTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
+	// Our row locks rely on READ COMMITTED: every statement sees all the work
+	// committed before it started, even work we just waited for. Ask for it,
+	// so a different default on the server can't quietly break that.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
-
 	// Rollback is a no-op once the transaction has committed, so deferring it
 	// covers every early return, and even a panic, in one line.
 	defer tx.Rollback(ctx)

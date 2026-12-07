@@ -33,6 +33,7 @@ func (s *Store) Transfer(ctx context.Context, from, to uuid.UUID, amount int64, 
 				return fmt.Errorf("lock account %s: %w", id, err)
 			}
 		}
+
 		b, err := q.GetAccountBalance(ctx, from)
 		if err != nil {
 			return fmt.Errorf("get balance %s: %w", from, err)
