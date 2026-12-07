@@ -13,8 +13,10 @@ import (
 
 	"github.com/ebenamoafo2/payments-microservice/internal/platform/config"
 	"github.com/ebenamoafo2/payments-microservice/internal/platform/httpx"
+	"github.com/ebenamoafo2/payments-microservice/internal/platform/idempotency"
 	"github.com/ebenamoafo2/payments-microservice/internal/platform/logging"
 	"github.com/ebenamoafo2/payments-microservice/internal/platform/postgres"
+	"github.com/ebenamoafo2/payments-microservice/internal/platform/redis"
 	"github.com/ebenamoafo2/payments-microservice/internal/wallet"
 )
 
@@ -34,26 +36,34 @@ func main() {
 		Level:   cfg.LogLevel,
 		Format:  cfg.LogFormat,
 	})
-	// Code that logs through the slog package functions gets the custom logger too
+	// Code that logs through the slog package functions gets our logger too.
 	slog.SetDefault(logger)
 	logger.Info("starting", "env", cfg.Env, "log_level", cfg.LogLevel.String())
 
 	pool, err := postgres.NewPool(context.Background(), cfg.DatabaseURL, int32(cfg.DBMaxConns))
 	if err != nil {
-		logger.Error("connected to postgres", "err", err)
+		logger.Error("connect to postgres", "err", err)
 		os.Exit(1)
 	}
-
 	logger.Info("connected to postgres", "max_conns", pool.Config().MaxConns)
 
-	mux := http.NewServeMux()
+	// Redis is only a cache in front of Postgres. If it's down, we start
+	// anyway, without the cache, and use it as soon as it's back.
+	rdb, err := redis.NewClient(cfg.RedisURL)
+	if err != nil {
+		logger.Error("connect to redis", "err", err)
+		os.Exit(1)
+	}
+	if err := rdb.Ping(context.Background()).Err(); err != nil {
+		logger.Warn("redis unreachable, idempotency keys use postgres only", "err", err)
+	} else {
+		logger.Info("connected to redis")
+	}
 
+	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ok"})
 	})
-
-	// /readyz - Can this instance serve traffic rn? It pings the db
-	//with a 2 sec timeout derived from the request's context.
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -67,7 +77,8 @@ func main() {
 
 	// The wallet API, and a JSON 404 for everything else.
 	svc := wallet.NewService(wallet.NewStore(pool))
-	wallet.NewHandler(svc).Register(mux)
+	keys := idempotency.NewStore(pool, rdb)
+	wallet.NewHandler(svc, keys).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
@@ -81,8 +92,11 @@ func main() {
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Forget expired idempotency keys, once an hour.
+	go keys.Cleanup(ctx, time.Hour)
 
 	go func() {
 		logger.Info("wallet service listening", "addr", srv.Addr)
@@ -95,19 +109,16 @@ func main() {
 	<-ctx.Done()
 	logger.Info("shutting down gracefully")
 
-	//shutdown closes the listener so no new connections can come in,
-	// closes idle connections and waits for active ones to finish.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shutdown failed", "err", err)
 	}
-
 	logger.Info("server stopped")
 
 	// Close the pool last: requests that were still finishing needed it.
 	pool.Close()
-	logger.Info("database pool closed")
-
+	rdb.Close()
+	logger.Info("database pool and redis client closed")
 }
