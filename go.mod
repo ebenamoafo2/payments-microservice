@@ -3,6 +3,7 @@ module github.com/ebenamoafo2/payments-microservice
 go 1.26.5
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/redis/go-redis/v9 v9.24.1

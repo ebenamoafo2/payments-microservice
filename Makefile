@@ -37,9 +37,18 @@ test:
 
 .PHONY: run-wallet run-auth keys
 
-# Run the wallet service against the local database, stamped with a git version.
+# Run services against the local database, stamped with a git version.
 VERSION ?= $(shell git describe --always --dirty)
 
+ifeq ($(OS),Windows_NT)
+run-wallet:
+	@go build -ldflags "-X main.version=$(VERSION)" -o bin/wallet.exe ./cmd/wallet
+	@set "WALLET_DATABASE_URL=$(DB_URL)" && .\bin\wallet.exe
+
+run-auth:
+	@go build -ldflags "-X main.version=$(VERSION)" -o bin/auth.exe ./cmd/auth
+	@set "AUTH_DATABASE_URL=postgres://payments:payments@localhost:5432/auth?sslmode=disable" && set "AUTH_PRIVATE_KEY_FILE=secrets/auth_ed25519.pem" && .\bin\auth.exe
+else
 run-wallet:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/wallet ./cmd/wallet
 	@WALLET_DATABASE_URL="$(DB_URL)" ./bin/wallet
@@ -48,6 +57,7 @@ run-auth:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/auth ./cmd/auth
 	@AUTH_DATABASE_URL="postgres://payments:payments@localhost:5432/auth?sslmode=disable" \
 		AUTH_PRIVATE_KEY_FILE=secrets/auth_ed25519.pem ./bin/auth
+endif
 
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.
